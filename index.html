@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Paper Model</title>
+        <link rel="stylesheet" href="style.css">
+        <script src="app.js" defer></script>
+    </head>
+
+    <body>
+        <main>
+            <header>
+                <h1>Paper Model</h1>
+                <p>Blender · Silhouette Portrait 4 · A4</p>
+            </header>
+
+            <label id="drop">
+                <strong>Drop a GLB file here</strong>
+                <span>or click to browse</span>
+                <input id="file" type="file" accept=".glb" hidden>
+            </label>
+
+            <p id="info"></p>
+
+            <form id="form">
+                <label>
+                    Dimension
+                    <select id="axis">
+                        <option value="1">Height</option>
+                        <option value="0">Width</option>
+                        <option value="2">Depth</option>
+                    </select>
+                </label>
+
+                <label>
+                    Size (cm)
+                    <input id="size" type="number" min="0.001" step="any" required>
+                </label>
+
+                <button id="generate" type="submit" disabled>
+                    Generate
+                </button>
+            </form>
+
+            <p id="status" role="status"></p>
+
+            <section id="output"></section>
+        </main>
+    </body>
+
+</html>

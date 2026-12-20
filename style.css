@@ -1,0 +1,159 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f4f5f7;
+  color: #24292f;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 32px 20px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+p {
+  color: #59636e;
+}
+
+#drop {
+  display: grid;
+  place-items: center;
+  padding: 40px;
+  background: white;
+  border: 2px dashed #b8c2ce;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+#drop:hover,
+#drop.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+#drop span {
+  color: #687588;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  padding: 20px;
+  background: white;
+  border-radius: 10px;
+}
+
+form label {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 150px;
+}
+
+input,
+select,
+button {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  font: inherit;
+  background: white;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+}
+
+button,
+.guide {
+  width: auto;
+  padding: 0 20px;
+  background: #2563eb;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover,
+.guide:hover {
+  background: #1d4ed8;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+#status {
+  min-height: 24px;
+}
+
+#status.error {
+  color: #b91c1c;
+}
+
+#status.warning {
+  color: #b45309;
+}
+
+#output {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+a {
+  color: #2563eb;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.guide {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 10px 20px;
+}
+
+article {
+  padding: 16px;
+  background: white;
+  border: 1px solid #e1e5eb;
+  border-radius: 10px;
+}
+
+article strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+article strong span {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #0002;
+  border-radius: 4px;
+}
+
+article img {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  background: white;
+  border: 1px solid #e1e5eb;
+}
+
+article p {
+  margin: 0;
+  font-size: 13px;
+}
