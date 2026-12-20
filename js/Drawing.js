@@ -1,3 +1,4 @@
+import Sheet from './Sheet.js'
 import Tabs from './Tabs.js'
 import Config from './Config.js'
 import Geometry from './Geometry.js'
@@ -69,7 +70,12 @@ export default class Drawing extends Geometry {
                     const a = map(edge.a)
                     const b = map(edge.b)
 
-                    if (edge.join || edge.tab) {
+                    if (edge.tab) {
+                        this.score.push([
+                            map(edge.tab[0]),
+                            map(edge.tab.at(-1))
+                        ])
+                    } else if (edge.join) {
                         this.score.push([a, b])
                     } else {
                         this.cut.push([a, b])
@@ -78,7 +84,7 @@ export default class Drawing extends Geometry {
                     if (edge.tab) {
                         const tab = edge.tab.map(map)
 
-                        this.cut.push(tab)
+                        this.cut.push([a, ...tab, b])
                         this.tabs.push(tab)
 
                         this.label(
@@ -198,6 +204,7 @@ export default class Drawing extends Geometry {
       width="${w}mm"
       height="${h}mm"
       viewBox="0 0 ${w} ${h}">
+      ${Sheet.svg()}
       ${group(Config.SCORE_COLOR, this.score)}
       ${group(Config.CUT_COLOR, this.cut)}
     </svg>`

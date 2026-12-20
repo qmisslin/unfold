@@ -1,3 +1,4 @@
+import Sheet from './Sheet.js'
 import Config from './Config.js'
 
 export default class Pdf {
@@ -99,9 +100,11 @@ export default class Pdf {
     }
 
     addDrawing(drawing) {
-        let stream = this.text(
+        let stream = Sheet.pdf()
+
+        stream += this.text(
             drawing.title.slice(0, 75),
-            6,
+            32,
             6,
             3
         )

@@ -1,3 +1,4 @@
+import Sheet from './Sheet.js'
 import Config from './Config.js'
 
 export default class Layout {
@@ -48,12 +49,12 @@ export default class Layout {
                 const page = {
                     material: part.material,
                     items: [],
-                    free: [{
-                        x: Config.MARGIN_LEFT,
-                        y: Config.MARGIN_TOP,
-                        w: Config.availableWidth + Config.GAP,
-                        h: Config.availableHeight + Config.GAP
-                    }]
+                    free: Sheet.zones.map(r => ({
+                        x: r.x,
+                        y: r.y,
+                        w: r.w + Config.GAP,
+                        h: r.h + Config.GAP
+                    }))
                 }
 
                 pages.push(page)

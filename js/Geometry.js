@@ -1,3 +1,4 @@
+import Sheet from './Sheet.js'
 import Config from './Config.js'
 
 export default class Geometry {
@@ -152,8 +153,10 @@ export default class Geometry {
 
     // Find valid oriented bounding boxes.
     static boxes(points) {
-        const W = Config.availableWidth
-        const H = Config.availableHeight
+        const limits = Sheet.zones.flatMap(r => [
+            [r.w, 0],
+            [r.h, Math.PI / 2]
+        ])
 
         const hull = this.hull(points)
         const angles = new Set([0, Math.PI / 2])
@@ -196,8 +199,7 @@ export default class Geometry {
                 const h = bottom - y
 
                 if (
-                    w <= W + Config.EPSILON &&
-                    h <= H + Config.EPSILON
+                    Sheet.fits(w, h)
                 ) {
                     result.push({
                         t,
@@ -225,10 +227,7 @@ export default class Geometry {
 
                     if (!length) continue
 
-                    for (const [limit, offset] of [
-                        [W, 0],
-                        [H, Math.PI / 2]
-                    ]) {
+                    for (const [limit, offset] of limits) {
                         const ratio = limit / length
 
                         if (ratio > 1) continue

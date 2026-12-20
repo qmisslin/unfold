@@ -2,14 +2,10 @@ export default class Config {
     static WIDTH = 210
     static HEIGHT = 297
 
-    static MARGIN_LEFT = 6
-    static MARGIN_RIGHT = 6
-    static MARGIN_TOP = 10
-    static MARGIN_BOTTOM = 6
-
     static GAP = 2
 
-    static TAB_DEPTH = 10
+    static TAB_INSET = 2
+    static TAB_DEPTH = 7
 
     static EPSILON = 1e-8
     static EDGE_EPSILON = 1e-6
@@ -26,16 +22,4 @@ export default class Config {
 
     static CUT_INDEX = 1
     static SCORE_INDEX = 5
-
-    static get availableWidth() {
-        return this.WIDTH
-            - this.MARGIN_LEFT
-            - this.MARGIN_RIGHT
-    }
-
-    static get availableHeight() {
-        return this.HEIGHT
-            - this.MARGIN_TOP
-            - this.MARGIN_BOTTOM
-    }
 }

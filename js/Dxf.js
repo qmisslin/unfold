@@ -1,8 +1,11 @@
+import Sheet from './Sheet.js'
 import Config from './Config.js'
 import Geometry from './Geometry.js'
 
 export default class Dxf {
     static generate(drawing) {
+        Sheet.check(drawing)
+
         const rows = [
             0, 'SECTION',
             2, 'HEADER',

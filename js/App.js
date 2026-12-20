@@ -1,3 +1,4 @@
+import Config from './Config.js'
 import Glb from './Glb.js'
 import Pattern from './Pattern.js'
 import Layout from './Layout.js'
@@ -19,6 +20,7 @@ export default class App {
             'drop',
             'axis',
             'size',
+            'tabDepth',
             'status',
             'info',
             'form',
@@ -287,6 +289,17 @@ export default class App {
             }
 
             const scale = target * 10 / dimension
+
+            const depth = this.tabDepth.valueAsNumber
+
+            if (
+                !Number.isFinite(depth) ||
+                depth < .01
+            ) {
+                throw Error('Invalid tab depth.')
+            }
+
+            Config.TAB_DEPTH = depth
 
             const pattern = new Pattern(
                 this.model.faces,

@@ -13,47 +13,112 @@ export default class Tabs {
         }))
     }
 
-    // Reproduce the destination triangle and limit its depth.
     static shape(pattern, edge, depth) {
         const { a, b, mate } = edge
 
+        const length = G.distance(a, b)
+        const inset = Config.TAB_INSET
+
+        if (
+            length <= 2 * inset + Config.EPSILON
+        ) {
+            return null
+        }
+
+        // Build a local coordinate system along the edge.
+        const u = G.mul(
+            G.sub(b, a),
+            1 / length
+        )
+
+        const v = [
+            u[1],
+            -u[0]
+        ]
+
+        // Unfold the destination triangle.
         const tip = pattern.unfold(
             mate,
             b,
             a
         )[(mate.i + 2) % 3]
 
-        const height = Math.abs(
-            G.turn(a, b, tip)
-        ) / G.distance(a, b)
+        const offset = G.sub(tip, a)
 
-        const ratio = Math.min(
-            1,
-            depth / height
-        )
+        const x = G.dot(offset, u)
+        const h = G.dot(offset, v)
 
-        const top = p => G.add(
-            p,
-            G.mul(
-                G.sub(tip, p),
-                ratio
-            )
-        )
-
-        if (ratio === 1) {
-            return [a, tip, b]
+        if (h <= Config.EPSILON) {
+            return null
         }
 
-        return [
-            a,
-            top(a),
-            top(b),
-            b
+        // Apply the lateral insets and maximum depth.
+        const end = length - inset
+        const top = Math.min(depth, h)
+
+        let points = [
+            [inset, 0],
+            [inset, top],
+            [end, top],
+            [end, 0]
         ]
+
+        // Clip the rectangle against both triangle boundaries.
+        for (const side of [
+            ([s, t]) => s * h - x * t,
+            ([s, t]) => (length - s) * h - (length - x) * t
+        ]) {
+            const result = []
+
+            let p = points.at(-1)
+
+            for (const q of points) {
+                const f = side(p)
+                const g = side(q)
+
+                if (f * g < 0) {
+                    result.push(
+                        G.add(
+                            p,
+                            G.mul(
+                                G.sub(q, p),
+                                f / (f - g)
+                            )
+                        )
+                    )
+                }
+
+                if (g >= 0) {
+                    result.push(q)
+                }
+
+                p = q
+            }
+
+            points = result
+        }
+
+        // Convert local coordinates back into island coordinates.
+        return points.map(
+            ([s, t]) => G.add(
+                a,
+                G.add(
+                    G.mul(u, s),
+                    G.mul(v, t)
+                )
+            )
+        )
     }
 
     // Subtract occupied regions from a candidate tab.
     static subtract(edge, shape, obstacles) {
+        if (!shape) {
+            return null
+        }
+
+        const start = shape[0]
+        const end = shape.at(-1)
+
         const bounds = G.bounds(shape)
 
         const clip = new C.Clipper()
@@ -74,6 +139,14 @@ export default class Tabs {
 
         // Ignore obstacles outside the candidate bounding box.
         for (const obstacle of obstacles) {
+            // Skip the host face to avoid rounding artifacts.
+            if (
+                obstacle.points.includes(edge.a) &&
+                obstacle.points.includes(edge.b)
+            ) {
+                continue
+            }
+
             if (
                 !G.boundsOverlap(
                     bounds,
@@ -105,10 +178,7 @@ export default class Tabs {
             return null
         }
 
-        const [a, b] = this.path([
-            edge.a,
-            edge.b
-        ])
+        const [a, b] = this.path([start, end])
 
         const same = (p, q) =>
             p.X === q.X &&
@@ -152,8 +222,8 @@ export default class Tabs {
                     p.Y / this.scale
                 ])
 
-            points[0] = edge.a
-            points[points.length - 1] = edge.b
+            points[0] = start
+            points[points.length - 1] = end
 
             return points
         }
@@ -283,7 +353,23 @@ export default class Tabs {
             part.tabs = []
         }
 
-        const jobs = seams.map(pair => {
+        const jobs = seams.filter(([edge]) => {
+            if (
+                edge.length >
+                2 * Config.TAB_INSET + Config.EPSILON
+            ) {
+                return true
+            }
+
+            pattern.missing++
+
+            pattern.failures.push({
+                seam: edge.id,
+                reason: 'Edge too short for both insets'
+            })
+
+            return false
+        }).map(pair => {
             const options = pair.map(
                 edge => this.candidate(pattern, edge)
             )
