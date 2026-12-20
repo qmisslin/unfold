@@ -88,6 +88,32 @@ export default class Pattern extends Geometry {
                 list.length !== 2 ||
                 a.start === b.start
             ) {
+                // Do not turn uncertain adjacency into an internal cut.
+                for (let i = 0; i < list.length; i++) {
+                    const e = list[i]
+
+                    for (const other of list.slice(i + 1)) {
+                        const sign = e.start === other.start
+                            ? -1
+                            : 1
+
+                        const cosine = sign * G.dot(
+                            e.face.normal,
+                            other.face.normal
+                        )
+
+                        if (cosine >= Config.flatCosine) {
+                            throw Error(
+                                'Ambiguous planar edge on faces '
+                                + (e.face.id + 1)
+                                + ' and '
+                                + (other.face.id + 1)
+                                + '. Check normals and duplicate edges.'
+                            )
+                        }
+                    }
+                }
+
                 this.ambiguous++
                 continue
             }
@@ -130,32 +156,6 @@ export default class Pattern extends Geometry {
         }
     }
 
-    // Start with the largest available triangles.
-    unfoldAll() {
-        const G = Pattern
-
-        for (const face of this.faces) {
-            const [a, b, c] = face.p
-
-            face.area = G.len(
-                G.cross(
-                    G.sub(b, a),
-                    G.sub(c, a)
-                )
-            ) / 2
-        }
-
-        const sorted = this.faces.slice().sort(
-            (a, b) => b.area - a.area
-        )
-
-        for (const face of sorted) {
-            if (!face.part) {
-                this.grow(face)
-            }
-        }
-    }
-
     // Preserve all three edge lengths during projection.
     unfold(edge, a, b) {
         const G = Pattern
@@ -192,42 +192,282 @@ export default class Pattern extends Geometry {
         return points
     }
 
-    // Reject intersections and oversized islands.
-    fit(part, polygon, rejected) {
-        const G = Pattern
-        const bounds = G.bounds(polygon)
+    // Group connected coplanar triangles before unfolding.
+    unfoldAll() {
+        const panels = []
 
-        for (const existing of part.polygons) {
-            if (
-                G.boundsOverlap(existing.bounds, bounds) &&
-                G.overlaps(existing.points, polygon)
-            ) {
-                rejected?.add('Overlap')
-                return false
+        for (const seed of this.faces) {
+            if (seed.panel) {
+                continue
+            }
+
+            const panel = {
+                faces: [seed],
+                area: 0
+            }
+
+            seed.panel = panel
+
+            panels.push(panel)
+
+            // Traverse all connected coplanar faces.
+            for (const face of panel.faces) {
+                const [a, b, c] = face.p
+
+                face.area = Pattern.len(
+                    Pattern.cross(
+                        Pattern.sub(b, a),
+                        Pattern.sub(c, a)
+                    )
+                ) / 2
+
+                panel.area += face.area
+
+                for (const edge of face.edges) {
+                    if (!edge.flat) {
+                        continue
+                    }
+
+                    const next = edge.mate.face
+
+                    // A planar panel cannot span multiple paper materials.
+                    if (next.material !== face.material) {
+                        throw Error(
+                            'Coplanar material conflict on faces '
+                            + (face.id + 1)
+                            + ' and '
+                            + (next.id + 1)
+                            + ': '
+                            + face.material
+                            + ' / '
+                            + next.material
+                        )
+                    }
+
+                    if (!next.panel) {
+                        next.panel = panel
+                        panel.faces.push(next)
+                    }
+                }
             }
         }
 
-        const points = part.hull.concat(polygon)
-        const boxes = G.boxes(points)
+        // Start with the largest indivisible surfaces.
+        panels.sort(
+            (a, b) => b.area - a.area
+        )
+
+        for (const panel of panels) {
+            if (!panel.part) {
+                this.grow(panel)
+            }
+        }
+
+        // Never allow an internal flat edge to become a seam.
+        for (const face of this.faces) {
+            for (const edge of face.edges) {
+                if (
+                    edge.flat &&
+                    (
+                        !edge.join ||
+                        face.part !== edge.mate.face.part
+                    )
+                ) {
+                    throw Error(
+                        'Internal flat seam on face '
+                        + (face.id + 1)
+                    )
+                }
+            }
+        }
+    }
+
+    // Unfold every triangle of a panel without modifying the island.
+    project(first, a, b) {
+        const G = Pattern
+        const panel = first.face.panel
+
+        const vertices = new Map()
+        const placed = new Map()
+
+        const queue = [
+            [first, a, b]
+        ]
+
+        for (const [edge, start, end] of queue) {
+            const face = edge.face
+
+            if (placed.has(face)) {
+                continue
+            }
+
+            const points = this.unfold(
+                edge,
+                start,
+                end
+            )
+
+            // Reuse shared vertices to prevent numerical gaps.
+            for (let i = 0; i < 3; i++) {
+                const key = face.p[i].join()
+                const known = vertices.get(key)
+
+                if (known) {
+                    const error = G.distance(
+                        known,
+                        points[i]
+                    )
+
+                    if (error > Config.EDGE_EPSILON) {
+                        throw Error(
+                            'Flat panel does not close at face '
+                            + (face.id + 1)
+                            + '. Check planarity or reduce the flatness tolerance.'
+                        )
+                    }
+
+                    points[i] = known
+                } else {
+                    vertices.set(key, points[i])
+                }
+            }
+
+            placed.set(face, points)
+
+            // Traverse internal edges without creating cuts.
+            for (const current of face.edges) {
+                if (
+                    current.flat &&
+                    !placed.has(current.mate.face)
+                ) {
+                    queue.push([
+                        current.mate,
+                        points[(current.i + 1) % 3],
+                        points[current.i]
+                    ])
+                }
+            }
+        }
+
+        if (placed.size !== panel.faces.length) {
+            throw Error('Incomplete flat panel.')
+        }
+
+        return placed
+    }
+
+    // Validate the entire panel before attaching any of its faces.
+    attach(part, first, a, b, queue) {
+        const G = Pattern
+        const panel = first.face.panel
+
+        const placed = this.project(
+            first,
+            a,
+            b
+        )
+
+        const polygons = []
+        const vertices = part.hull.slice()
+
+        // Validate every triangle before committing the panel.
+        for (const points of placed.values()) {
+            const bounds = G.bounds(points)
+
+            const collision = other =>
+                G.boundsOverlap(
+                    other.bounds,
+                    bounds
+                ) &&
+                G.overlaps(
+                    other.points,
+                    points
+                )
+
+            // Reject the complete panel if it intersects the island.
+            if (part.polygons.some(collision)) {
+                return false
+            }
+
+            // Reject invalid overlapping planar geometry.
+            if (polygons.some(collision)) {
+                throw Error(
+                    'Overlapping triangles in flat panel at face '
+                    + (first.face.id + 1)
+                )
+            }
+
+            polygons.push({
+                points,
+                bounds
+            })
+
+            vertices.push(...points)
+        }
+
+        // Check the final panel dimensions as a single unit.
+        const hull = G.hull(vertices)
+        const boxes = G.boxes(hull)
 
         if (!boxes.length) {
-            rejected?.add('A4 limit')
             return false
         }
 
-        part.boxes = boxes
-        part.hull = G.hull(points)
+        // Commit the entire panel atomically.
+        panel.part = part
 
-        part.polygons.push({
-            points: polygon,
-            bounds
-        })
+        part.hull = hull
+        part.boxes = boxes
+
+        for (const polygon of polygons) {
+            part.polygons.push(polygon)
+        }
+
+        for (const [face, points] of placed) {
+            face.part = part
+
+            part.faces.push(face)
+
+            for (const edge of face.edges) {
+                edge.a = points[edge.i]
+
+                edge.b = points[
+                    (edge.i + 1) % 3
+                ]
+
+                // Internal flat edges are permanently joined.
+                if (edge.flat) {
+                    edge.join = true
+
+                    continue
+                }
+
+                const next = edge.mate?.face
+
+                // Only angled edges may connect separate panels.
+                if (
+                    next &&
+                    !next.panel.part &&
+                    next.material === part.material
+                ) {
+                    queue.push(edge)
+                }
+            }
+        }
 
         return true
     }
 
-    // Grow an island using a prioritized edge frontier.
-    grow(seed) {
+    // Grow islands using indivisible planar panels.
+    grow(panel) {
+        const seed = panel.faces.reduce(
+            (a, b) => a.area > b.area ? a : b
+        )
+
+        const first = seed.edges.reduce(
+            (a, b) => a.length > b.length ? a : b
+        )
+
         const part = {
             id: this.parts.length + 1,
             material: seed.material,
@@ -239,72 +479,52 @@ export default class Pattern extends Geometry {
 
         const queue = []
 
-        const insert = (face, points) => {
-            face.part = part
-            part.faces.push(face)
-
-            face.edges.forEach((edge, i) => {
-                edge.a = points[i]
-                edge.b = points[(i + 1) % 3]
-
-                const next = edge.mate?.face
-
-                if (
-                    next &&
-                    !next.part &&
-                    next.material === face.material
-                ) {
-                    queue.push(edge)
-                }
-            })
-        }
-
-        const first = seed.edges.reduce(
-            (a, b) => a.length > b.length ? a : b
-        )
-
-        const polygon = this.unfold(
+        // The initial panel must fit completely on a sheet.
+        const accepted = this.attach(
+            part,
             first,
             [0, 0],
-            [first.length, 0]
+            [first.length, 0],
+            queue
         )
 
-        if (!this.fit(part, polygon)) {
+        if (!accepted) {
             throw Error(
-                'Triangle '
+                'No safe A4 placement for flat panel: '
+                + seed.material
+                + ', face '
                 + (seed.id + 1)
-                + ' exceeds the A4 cutting area. '
-                + 'Reduce the model size.'
+                + ', '
+                + panel.faces.length
+                + ' triangles. Reduce the model size.'
             )
         }
 
-        insert(seed, polygon)
-
         while (queue.length) {
-            queue.sort((a, b) =>
-                Number(a.flat) - Number(b.flat)
-                || a.length - b.length
+            // Prefer longer connections between angled surfaces.
+            queue.sort(
+                (a, b) => a.length - b.length
             )
 
             const edge = queue.pop()
             const mate = edge.mate
 
-            if (mate.face.part) continue
-
-            const candidate = this.unfold(
-                mate,
-                edge.b,
-                edge.a
-            )
-
-            if (!this.fit(part, candidate)) {
+            if (mate.face.panel.part) {
                 continue
             }
 
-            edge.join = true
-            mate.join = true
+            const attached = this.attach(
+                part,
+                mate,
+                edge.b,
+                edge.a,
+                queue
+            )
 
-            insert(mate.face, candidate)
+            if (attached) {
+                edge.join = true
+                mate.join = true
+            }
         }
 
         this.parts.push(part)
