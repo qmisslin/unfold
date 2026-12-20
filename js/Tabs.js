@@ -1,3 +1,4 @@
+import Sharing from './Sharing.js'
 import Config from './Config.js'
 import G from './Geometry.js'
 import C from './Clipper.js'
@@ -294,7 +295,7 @@ export default class Tabs {
         }
     }
 
-    // Subtract previously assigned tabs and validate page dimensions.
+    // Check sheet dimensions before sharing.
     static fit(option) {
         if (!option) {
             return null
@@ -303,13 +304,7 @@ export default class Tabs {
         const { edge, points } = option
         const part = edge.face.part
 
-        const polygon = part.tabs.length
-            ? this.subtract(
-                edge,
-                points,
-                part.tabs
-            )
-            : points
+        const polygon = points
 
         if (!polygon) {
             return null
@@ -444,10 +439,13 @@ export default class Tabs {
             part.boxes = boxes
 
             part.tabs.push({
+                edge,
                 points: polygon,
                 bounds: G.bounds(polygon)
             })
         }
+        // Resolve tab intersections after all assignments.
+        Sharing.apply(pattern, this)
     }
 
     // Find a suitable interior position for a concave tab label.

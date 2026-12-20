@@ -100,7 +100,33 @@ export default class Pattern extends Geometry {
                 b.face.normal
             )
 
-            a.flat = b.flat = cosine >= Config.flatCosine
+            // Measure each opposite vertex against the other face plane.
+            const deviation = (e, other) => {
+                const tip = e.face.p[
+                    (e.i + 2) % 3
+                ]
+
+                const origin = e.face.p[e.i]
+
+                return Math.abs(
+                    G.dot(
+                        G.sub(tip, origin),
+                        other.face.normal
+                    )
+                )
+            }
+
+            const error = Math.min(
+                deviation(a, b),
+                deviation(b, a)
+            )
+
+            const angularFlat = cosine >= Config.flatCosine
+
+            const geometricFlat = cosine > 0
+                && error <= Config.PLANE_TOLERANCE
+
+            a.flat = b.flat = angularFlat || geometricFlat
         }
     }
 

@@ -70,15 +70,17 @@ export default class Drawing extends Geometry {
                     const a = map(edge.a)
                     const b = map(edge.b)
 
-                    if (edge.tab) {
-                        this.score.push([
-                            map(edge.tab[0]),
-                            map(edge.tab.at(-1))
-                        ])
-                    } else if (edge.join) {
-                        this.score.push([a, b])
-                    } else {
+                    if (!edge.tab && !edge.join) {
                         this.cut.push([a, b])
+                    } else if (!edge.flat) {
+                        this.score.push(
+                            edge.tab
+                                ? [
+                                    map(edge.tab[0]),
+                                    map(edge.tab.at(-1))
+                                ]
+                                : [a, b]
+                        )
                     }
 
                     if (edge.tab) {
