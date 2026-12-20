@@ -3,6 +3,32 @@ import Config from './Config.js'
 import Geometry from './Geometry.js'
 
 export default class Dxf {
+    static SCORE_INSET = .5
+    static SCORE_LIMIT = .15
+
+    static trimScore([a, b]) {
+        const length = Geometry.distance(a, b)
+
+        if (length <= Config.EPSILON) {
+            return [a, b]
+        }
+
+        const ratio = Math.min(
+            this.SCORE_INSET / length,
+            this.SCORE_LIMIT
+        )
+
+        const offset = Geometry.mul(
+            Geometry.sub(b, a),
+            ratio
+        )
+
+        return [
+            Geometry.add(a, offset),
+            Geometry.sub(b, offset)
+        ]
+    }
+
     static generate(drawing) {
         Sheet.check(drawing)
 
@@ -63,7 +89,7 @@ export default class Dxf {
             [
                 'SCORE',
                 Config.SCORE_INDEX,
-                drawing.score
+                drawing.score.map(line => this.trimScore(line))
             ],
             [
                 'CUT',
@@ -115,11 +141,11 @@ export default class Dxf {
                         6, 'CONTINUOUS',
 
                         10, a[0].toFixed(6),
-                        20, (Config.HEIGHT - a[1]).toFixed(6),
+                        20, (-a[1]).toFixed(6),
                         30, 0,
 
                         11, b[0].toFixed(6),
-                        21, (Config.HEIGHT - b[1]).toFixed(6),
+                        21, (-b[1]).toFixed(6),
                         31, 0
                     )
                 }
