@@ -17,7 +17,7 @@ export default class Tabs {
         const { a, b, mate } = edge
 
         const length = G.distance(a, b)
-        const inset = Config.TAB_INSET
+        const inset = edge.reduced ? Config.TAB_INSET : 0
 
         if (
             length <= 2 * inset + Config.EPSILON
@@ -50,6 +50,28 @@ export default class Tabs {
 
         if (h <= Config.EPSILON) {
             return null
+        }
+
+        // Preserve the entire base for short edges.
+        if (!edge.reduced) {
+            if (h <= depth) {
+                return [a, tip, b]
+            }
+
+            const topAt = p => G.add(
+                p,
+                G.mul(
+                    G.sub(tip, p),
+                    depth / h
+                )
+            )
+
+            return [
+                a,
+                topAt(a),
+                topAt(b),
+                b
+            ]
         }
 
         // Apply the lateral insets and maximum depth.
@@ -353,23 +375,16 @@ export default class Tabs {
             part.tabs = []
         }
 
-        const jobs = seams.filter(([edge]) => {
-            if (
-                edge.length >
-                2 * Config.TAB_INSET + Config.EPSILON
-            ) {
-                return true
+        const jobs = seams.map(pair => {
+            const base = pair[0].length - 2 * Config.TAB_INSET
+
+            const reduced = base + Config.EPSILON
+                >= Config.TAB_MIN_BASE
+
+            for (const edge of pair) {
+                edge.reduced = reduced
             }
 
-            pattern.missing++
-
-            pattern.failures.push({
-                seam: edge.id,
-                reason: 'Edge too short for both insets'
-            })
-
-            return false
-        }).map(pair => {
             const options = pair.map(
                 edge => this.candidate(pattern, edge)
             )

@@ -84,8 +84,15 @@ export default class Drawing extends Geometry {
                     if (edge.tab) {
                         const tab = edge.tab.map(map)
 
-                        this.cut.push([a, ...tab, b])
-                        this.tabs.push(tab)
+                        this.cut.push(
+                            edge.reduced
+                                ? [a, ...tab, b]
+                                : tab
+                        )
+                        this.tabs.push({
+                            points: tab,
+                            reduced: edge.reduced
+                        })
 
                         this.label(
                             edge.id,

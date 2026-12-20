@@ -5,6 +5,7 @@ export default class Config {
     static GAP = 2
 
     static TAB_INSET = 2
+    static TAB_MIN_BASE = 5
     static TAB_DEPTH = 7
 
     static EPSILON = 1e-8

@@ -123,11 +123,13 @@ export default class Pdf {
             stream += this.path(polygon) + 'h B\n'
         }
 
-        // Fill glue tabs in pure red.
-        stream += '1 0 0 rg\n'
+        // Green for reduced tabs, red for full-width tabs.
+        for (const { points, reduced } of drawing.tabs) {
+            stream += reduced
+                ? '0 1 0 rg\n'
+                : '1 0 0 rg\n'
 
-        for (const tab of drawing.tabs) {
-            stream += this.path(tab) + 'h f\n'
+            stream += this.path(points) + 'h f\n'
         }
 
         // Draw solid black contours without a white outline.
