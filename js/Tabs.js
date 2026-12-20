@@ -204,8 +204,10 @@ export default class Tabs {
         const [a, b] = this.path([start, end])
 
         const same = (p, q) =>
-            p.X === q.X &&
-            p.Y === q.Y
+            Math.hypot(
+                p.X - q.X,
+                p.Y - q.Y
+            ) <= 6
 
         // Keep only the component attached along the entire fold.
         for (const node of tree.Childs()) {
@@ -544,8 +546,8 @@ export default class Tabs {
     }
 
     // Remove overlapping portions of collinear cutting paths.
-    static unique(lines) {
-        const result = []
+    static unique(lines, reserved = []) {
+        const result = reserved.slice()
         const eps = .00005
 
         for (const line of lines) {
@@ -567,6 +569,25 @@ export default class Tabs {
                 let ranges = [[0, length]]
 
                 for (const [c, d] of result) {
+                    const len = G.distance(c, d)
+
+                    // Reject segments contained in an existing path.
+                    if (
+                        Math.abs(G.turn(c, d, a)) <= eps * len &&
+                        Math.abs(G.turn(c, d, b)) <= eps * len &&
+                        G.dot(
+                            G.sub(a, c),
+                            G.sub(a, d)
+                        ) <= eps * len &&
+                        G.dot(
+                            G.sub(b, c),
+                            G.sub(b, d)
+                        ) <= eps * len
+                    ) {
+                        ranges = []
+                        break
+                    }
+
                     if (
                         Math.abs(G.turn(a, b, c)) > eps * length ||
                         Math.abs(G.turn(a, b, d)) > eps * length
@@ -622,6 +643,6 @@ export default class Tabs {
             }
         }
 
-        return result
+        return result.slice(reserved.length)
     }
 }

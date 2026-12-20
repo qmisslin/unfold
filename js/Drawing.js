@@ -72,7 +72,15 @@ export default class Drawing extends Geometry {
 
                     if (!edge.tab && !edge.join) {
                         this.cut.push([a, b])
-                    } else if (!edge.flat) {
+                    } else if (
+                        !edge.planar &&
+                        G.dot(
+                            face.normal,
+                            edge.mate.face.normal
+                        ) < Math.cos(
+                            Config.SCORE_ANGLE * Math.PI / 180
+                        )
+                    ) {
                         this.score.push(
                             edge.tab
                                 ? [
@@ -113,7 +121,11 @@ export default class Drawing extends Geometry {
                 }
             }
         }
-        this.cut = Tabs.unique(this.cut)
+        // Reserve scoring paths before cleaning cutting paths.
+        this.cut = Tabs.unique(
+            this.cut,
+            this.score
+        )
     }
 
     // Fit identifiers inside their associated polygons.

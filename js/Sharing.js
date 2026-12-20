@@ -1,3 +1,4 @@
+import Repair from './Repair.js'
 import G from './Geometry.js'
 import C from './Clipper.js'
 
@@ -315,6 +316,9 @@ export default class Sharing {
                         )
                     }
                 }
+
+                // Remove numerical artifacts after boolean operations.
+                clipped = Repair.clean(clipped)
 
                 edge.tab = clipped
 

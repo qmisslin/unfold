@@ -1,3 +1,4 @@
+import Repair from './Repair.js'
 import Tabs from './Tabs.js'
 import Config from './Config.js'
 import Geometry from './Geometry.js'
@@ -22,6 +23,8 @@ export default class Pattern extends Geometry {
 
         this.connect()
         this.unfoldAll()
+
+        Repair.regroup(this)
         this.failures = []
 
         this.createTabs()
@@ -152,7 +155,12 @@ export default class Pattern extends Geometry {
             const geometricFlat = cosine > 0
                 && error <= Config.PLANE_TOLERANCE
 
-            a.flat = b.flat = angularFlat || geometricFlat
+            // Keep geometric planarity independent from material boundaries.
+            a.planar = b.planar = angularFlat || geometricFlat
+
+            // Only coplanar faces sharing a material are indivisible.
+            a.flat = b.flat = a.planar
+                && a.face.material === b.face.material
         }
     }
 
@@ -229,20 +237,6 @@ export default class Pattern extends Geometry {
                     }
 
                     const next = edge.mate.face
-
-                    // A planar panel cannot span multiple paper materials.
-                    if (next.material !== face.material) {
-                        throw Error(
-                            'Coplanar material conflict on faces '
-                            + (face.id + 1)
-                            + ' and '
-                            + (next.id + 1)
-                            + ': '
-                            + face.material
-                            + ' / '
-                            + next.material
-                        )
-                    }
 
                     if (!next.panel) {
                         next.panel = panel

@@ -11,6 +11,7 @@ export default class Config {
     static EPSILON = 1e-8
     static EDGE_EPSILON = 1e-6
     static FLAT_ANGLE = .1
+    static SCORE_ANGLE = 1
     static PLANE_TOLERANCE = .001
 
     static get flatCosine() {
