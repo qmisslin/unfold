@@ -1,3 +1,4 @@
+import Nesting from './Nesting.js'
 import Sheet from './Sheet.js'
 import Config from './Config.js'
 
@@ -78,7 +79,7 @@ export default class Layout {
             this.split(page, rectangle, box)
         }
 
-        return pages.sort(
+        return Nesting.optimize(pages).sort(
             (a, b) => a.material.localeCompare(
                 b.material,
                 undefined,
