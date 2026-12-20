@@ -11,6 +11,7 @@ export default class Drawing extends Geometry {
         this.score = []
         this.cut = []
         this.fills = []
+        this.tabs = []
         this.labels = []
 
         this.partCount = page.items.length
@@ -77,7 +78,7 @@ export default class Drawing extends Geometry {
                         const tab = edge.tab.map(map)
 
                         this.cut.push(tab)
-                        this.fills.push(tab)
+                        this.tabs.push(tab)
 
                         this.label(
                             edge.id,

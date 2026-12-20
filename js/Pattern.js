@@ -21,7 +21,19 @@ export default class Pattern extends Geometry {
 
         this.connect()
         this.unfoldAll()
+        this.fullTabs = 0
+        this.failures = []
+
         this.createTabs()
+
+        console.info(
+            'Full triangle tabs:',
+            this.fullTabs
+        )
+
+        if (this.failures.length) {
+            console.table(this.failures)
+        }
     }
 
     // Reconstruct edge adjacency within each mesh instance.
@@ -160,7 +172,7 @@ export default class Pattern extends Geometry {
     }
 
     // Reject intersections and oversized islands.
-    fit(part, polygon) {
+    fit(part, polygon, rejected) {
         const G = Pattern
         const bounds = G.bounds(polygon)
 
@@ -169,6 +181,7 @@ export default class Pattern extends Geometry {
                 G.boundsOverlap(existing.bounds, bounds) &&
                 G.overlaps(existing.points, polygon)
             ) {
+                rejected?.add('Overlap')
                 return false
             }
         }
@@ -176,7 +189,10 @@ export default class Pattern extends Geometry {
         const points = part.hull.concat(polygon)
         const boxes = G.boxes(points)
 
-        if (!boxes.length) return false
+        if (!boxes.length) {
+            rejected?.add('A4 limit')
+            return false
+        }
 
         part.boxes = boxes
         part.hull = G.hull(points)
@@ -312,11 +328,15 @@ export default class Pattern extends Geometry {
     }
 
 
-    // Prefer the largest usable contact area on either side.
+
+    // Prefer usable tabs, then full triangles, then small tabs.
     tab(a, b) {
         const candidates = []
+        const full = []
+        const rejected = new Set()
 
         for (const edge of [a, b]) {
+            // Generate conventional clipped tabs.
             for (const factor of Config.TAB_FACTORS) {
                 const shape = this.tabShape(edge, factor)
 
@@ -324,21 +344,74 @@ export default class Pattern extends Geometry {
                     candidates.push(shape)
                 }
             }
+
+            // Reproduce the complete destination triangle.
+            const { mate } = edge
+
+            const points = this.unfold(
+                mate,
+                edge.b,
+                edge.a
+            )
+
+            const tip = points[
+                (mate.i + 2) % 3
+            ]
+
+            full.push({
+                edge,
+                polygon: [
+                    edge.a,
+                    tip,
+                    edge.b
+                ],
+                area: mate.face.area,
+                full: true
+            })
         }
 
-        candidates.sort(
-            (a, b) => b.area - a.area
-        )
+        // Identify tabs with insufficient glue surface.
+        const small = shape =>
+            shape.depth < Config.TAB_TARGET_DEPTH ||
+            shape.area < Config.TAB_TARGET_AREA
 
-        for (const { edge, polygon } of candidates) {
-            if (!this.fit(edge.face.part, polygon)) {
+        const byArea = (a, b) => b.area - a.area
+
+        candidates.sort(byArea)
+        full.sort(byArea)
+
+        // Preserve conventional tabs when their size is sufficient.
+        const options = [
+            ...candidates.filter(shape => !small(shape)),
+            ...full,
+            ...candidates.filter(small)
+        ]
+
+        if (!candidates.length) {
+            rejected.add('No standard tab above minimum depth')
+        }
+
+        // Test the available candidates against the current island.
+        for (const { edge, polygon, full } of options) {
+            if (!this.fit(edge.face.part, polygon, rejected)) {
                 continue
             }
 
             edge.tab = polygon
 
+            if (full) {
+                this.fullTabs++
+            }
+
             return true
         }
+
+        // Record unresolved seams for diagnostics.
+        this.failures.push({
+            seam: a.id,
+            length: a.length.toFixed(3),
+            reasons: [...rejected].join(', ')
+        })
 
         return false
     }
@@ -440,7 +513,8 @@ export default class Pattern extends Geometry {
         return {
             edge,
             polygon,
-            area
+            area,
+            depth
         }
     }
 }

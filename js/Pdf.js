@@ -9,7 +9,6 @@ export default class Pdf {
         ]
 
         this.kids = []
-        this.index = new Map()
     }
 
     static generate(drawings) {
@@ -19,7 +18,6 @@ export default class Pdf {
             pdf.addDrawing(drawing)
         }
 
-        pdf.addIndex()
 
         return pdf.build()
     }
@@ -112,7 +110,7 @@ export default class Pdf {
             value => this.format(value)
         ).join(' ')
 
-        // Fill faces and glue tabs with the material color.
+        // Fill faces with the material color.
         stream += rgb
             + ' rg '
             + rgb
@@ -122,12 +120,18 @@ export default class Pdf {
             stream += this.path(polygon) + 'h B\n'
         }
 
-        // Draw solid black contours with white outlines.
+        // Fill glue tabs in pure red.
+        stream += '1 0 0 rg\n'
+
+        for (const tab of drawing.tabs) {
+            stream += this.path(tab) + 'h f\n'
+        }
+
+        // Draw solid black contours without a white outline.
+        stream += '0 G .24 w\n'
+
         for (const line of drawing.cut) {
-            stream += this.path(line)
-                + '1 G .48 w S '
-                + this.path(line)
-                + '0 G .24 w S\n'
+            stream += this.path(line) + 'S\n'
         }
 
         // Draw alternating black and white fold lines.
@@ -142,16 +146,6 @@ export default class Pdf {
         stream += '[] 0 d 0 g 1 G\n'
 
         for (const label of drawing.labels) {
-            if (!this.index.has(label.id)) {
-                this.index.set(label.id, [])
-            }
-
-            this.index.get(label.id).push({
-                name: drawing.name,
-                role: label.role,
-                part: label.part
-            })
-
             stream += this.identifier(label)
         }
 
@@ -199,72 +193,6 @@ export default class Pdf {
             + 'BT 0 Tr ET\n'
             + text
             + 'Q\n'
-    }
-
-    // Generate a seam lookup index.
-    addIndex() {
-        const rows = [...this.index].sort(
-            (a, b) => a[0] - b[0]
-        )
-
-        const columns = 3
-
-        const count = Math.floor(
-            (Config.HEIGHT - 28) / 5
-        )
-
-        for (
-            let start = 0;
-            start < rows.length;
-            start += count * columns
-        ) {
-            let stream = this.text(
-                'Assembly guide',
-                6,
-                9,
-                4.5
-            )
-
-            stream += this.text(
-                'Number / Tab > Target / Strip = separate glue strip required',
-                6,
-                15,
-                2.7
-            )
-
-            rows
-                .slice(start, start + count * columns)
-                .forEach(([id, pair], i) => {
-                    const tab = pair.find(
-                        entry => entry.role === 'tab'
-                    )
-
-                    const target = pair.find(
-                        entry => entry.role === 'target'
-                    )
-
-                    const reference = tab && target
-                        ? tab.name + ' > ' + target.name
-                        : 'Strip '
-                        + pair.map(entry => entry.name).join(' / ')
-
-                    const x = 6
-                        + Math.floor(i / count)
-                        * (Config.WIDTH - 12)
-                        / columns
-
-                    const y = 23 + i % count * 5
-
-                    stream += this.text(
-                        id + '    ' + reference,
-                        x,
-                        y,
-                        2.7
-                    )
-                })
-
-            this.addPage(stream)
-        }
     }
 
     build() {

@@ -12,6 +12,8 @@ export default class Config {
     static TAB_DEPTH = 5
     static TAB_MIN_DEPTH = .2
     static TAB_RATIO = .32
+    static TAB_TARGET_DEPTH = 2
+    static TAB_TARGET_AREA = 8
 
     static EPSILON = 1e-8
     static EDGE_EPSILON = 1e-6
