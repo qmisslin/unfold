@@ -9,16 +9,11 @@ export default class Config {
 
     static GAP = 2
 
-    static TAB_DEPTH = 5
-    static TAB_MIN_DEPTH = .2
-    static TAB_RATIO = .32
-    static TAB_TARGET_DEPTH = 2
-    static TAB_TARGET_AREA = 8
+    static TAB_DEPTH = 10
 
     static EPSILON = 1e-8
     static EDGE_EPSILON = 1e-6
     static FLAT_ANGLE = .1
-    static TAB_FACTORS = [1, .75, .5, .25, .125]
 
     static get flatCosine() {
         return Math.cos(

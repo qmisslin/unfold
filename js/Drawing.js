@@ -1,3 +1,4 @@
+import Tabs from './Tabs.js'
 import Config from './Config.js'
 import Geometry from './Geometry.js'
 
@@ -97,10 +98,22 @@ export default class Drawing extends Geometry {
                 }
             }
         }
+        this.cut = Tabs.unique(this.cut)
     }
 
     // Fit identifiers inside their associated polygons.
     label(id, polygon, role, part) {
+        if (role === 'tab') {
+            this.labels.push({
+                id,
+                role,
+                part,
+                ...Tabs.label(polygon, id)
+            })
+
+            return
+        }
+
         const G = Drawing
         const [a, b] = polygon
         const [dx, dy] = G.sub(b, a)
